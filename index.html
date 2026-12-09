@@ -294,6 +294,53 @@ window.QACore = (() => {
 
 return { summarize };
 })();
+window.QA_RESULTS = (() => {
+  "use strict";
+
+  const statuses = new Map([
+    ["pass", "passed"],
+    ["fail", "failed"],
+    ["blocked", "blocked"],
+  ]);
+
+  function columns(line) {
+    const match = line.match(/^\s*(?:"([^"]*)"|([^",]*))\s*,\s*(?:"([^"]*)"|([^",]*))\s*$/);
+    if (!match) throw new Error("Expected two CSV columns.");
+    return [(match[1] ?? match[2]).trim(), (match[3] ?? match[4]).trim()];
+  }
+
+  function parseResultsCsv(csv, knownCases) {
+    const lines = csv.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/).filter(line => line.trim());
+    const [idHeader, statusHeader] = columns(lines.shift() ?? "");
+    if (idHeader !== "caseId" || statusHeader !== "status") {
+      throw new Error("Expected caseId,status headers.");
+    }
+
+    const results = [];
+    const seen = new Set();
+    for (const line of lines) {
+      const [caseId, value] = columns(line);
+      if (!knownCases.has(caseId) || seen.has(caseId)) {
+        throw new Error("Unknown or duplicate case ID.");
+      }
+      seen.add(caseId);
+      if (!value) continue;
+      const status = statuses.get(value.toLowerCase());
+      if (!status) throw new Error("Unknown QA status.");
+      results.push({ caseId, status });
+    }
+    return { source: "reported", results };
+  }
+
+  async function loadResults(knownCases) {
+    const response = await fetch("./results.csv", { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not load QA results.");
+    return parseResultsCsv(await response.text(), knownCases);
+  }
+
+  return { parseResultsCsv, loadResults };
+})();
+
 "use strict";
 
 const data = window.QA_DATA;
@@ -304,7 +351,8 @@ const dialog = document.querySelector("#detail-dialog");
 const live = document.querySelector("#live");
 const state = {
   view: "overview", epic: "all", feature: "all", query: "", coverage: "all",
-  run: window.QA_REPORTED_RUN, modes: new Map(),
+  run: location.protocol === "file:" ? window.QA_REPORTED_RUN : null,
+  resultsError: false, modes: new Map(),
 };
 const featuresById = new Map(data.features.map(feature => [feature.id, feature]));
 const storiesById = new Map();
@@ -380,8 +428,11 @@ function render() {
     else el.removeAttribute("aria-current");
   });
   const indicator = document.querySelector("#run-indicator");
-  indicator.classList.add("loaded");
-  indicator.innerHTML = '<span class="status-dot" aria-hidden="true"></span>QA-reported results';
+  const resultLabel = state.run
+    ? (location.protocol === "file:" ? "QA-reported snapshot" : "QA-reported results")
+    : dataStatus();
+  indicator.classList.toggle("loaded", Boolean(state.run));
+  indicator.innerHTML = `<span class="status-dot" aria-hidden="true"></span>${resultLabel}`;
   document.querySelector("#head-actions").innerHTML = state.view === "traceability"
     ? button("Export test manifest", "manifest", { className: "btn ghost" })
     : button("Traceability", "traceability", { className: "btn primary" })
@@ -401,7 +452,18 @@ function metric(label, value, note, main = false, accent = "") {
   return `<article class="metric${main ? " main" : ""}${accent ? " " + accent : ""}"><p class="metric-label">${label}</p><strong>${value}</strong><p class="metric-note">${note}</p></article>`;
 }
 
+const outcomeLabels = {
+  passed: "Pass · QA reported",
+  failed: "Fail · QA reported",
+  blocked: "Blocked · QA reported",
+};
+
+function dataStatus() {
+  return state.resultsError ? "QA results unavailable" : "Loading QA results";
+}
+
 function executionMetric(s) {
+  if (!state.run) return metric("Execution", "—", dataStatus(), true);
   const executed = s.passed + s.failed;
   return metric("Execution", s.cases ? pct(100 * executed / s.cases) : "—",
     `${num(executed)} of ${num(s.cases)} cases · QA reported`, true);
@@ -454,7 +516,7 @@ function renderOverview() {
   return `<div class="metrics three">
     ${executionMetric(s)}
     ${metric("Test scenarios", num(s.scenarios), `${num(s.stories)} stories across ${num(features.length)} features`)}
-    ${metric("Test cases", num(s.cases), `${num(s.unverified)} without reported results`)}
+    ${metric("Test cases", num(s.cases), state.run ? `${num(s.unverified)} without reported results` : dataStatus())}
     </div>
     <div class="overview-grid">${coverageChart(s)}${pipeline(s)}</div>${featureTable(features)}<p class="report-note">Build, environment, and run date were not provided.</p>`;
 }
@@ -576,10 +638,10 @@ function requirementDetail(id) {
 function caseDetail(id) {
   const { test, story, scenario, feature } = casesById.get(id);
   const list = (items, tag) => `<${tag}>${items.map(item => `<li>${escapeHtml(item)}</li>`).join("")}</${tag}>`;
-  const passed = caseState.get(id)?.status === "passed";
+  const status = caseState.get(id)?.status;
   openDetail(test.id, test.title,
     `<p class="muted">${escapeHtml(feature.name)} / ${escapeHtml(story.name)} / ${escapeHtml(scenario.title)}</p>
-    <p>${stamp(passed ? "Pass · QA reported" : "No reported result", passed ? "good" : "neutral")}</p>
+    <p>${status ? stamp(outcomeLabels[status], colors[status]) : stamp(state.run ? "No reported result" : dataStatus(), "neutral")}</p>
     <h3>Preconditions</h3><p>${escapeHtml(test.preconditions)}</p>
     <h3>Steps</h3>${list(test.steps, "ol")}<h3>Expected results</h3>${list(test.expected, "ul")}
     <h3>Requirements</h3><div class="actions">${test.requirements.map(req => button(req, "requirement", { id: req, className: "btn ghost" })).join("")}</div>`);
@@ -599,7 +661,7 @@ function csvExport() {
   const rows = [["Epic", "Feature", "Stories", "Scenarios", "Cases", "Requirements", "Full", "Partial", "Uncovered", "Design coverage", "Open items", "Passed", "Failed", "Blocked", "Unverified"]];
   for (const f of scopedFeatures()) {
     const s = summarize([f], state.run);
-    rows.push([f.epic, f.id + " " + f.name, s.stories, s.scenarios, s.cases, s.requirements, s.full, s.partial, s.uncovered, pct(s.coverage), s.open, s.passed, s.failed, s.blocked, s.unverified]);
+    rows.push([f.epic, f.id + " " + f.name, s.stories, s.scenarios, s.cases, s.requirements, s.full, s.partial, s.uncovered, pct(s.coverage), s.open, ...(state.run ? [s.passed, s.failed, s.blocked, s.unverified] : ["", "", "", ""])]);
   }
   download("qa-feature-coverage.csv", rows.map(row => row.map(cell => '"' + String(cell).replaceAll('"', '""') + '"').join(",")).join("\r\n"), "text/csv;charset=utf-8");
   announce("Coverage CSV downloaded.");
@@ -670,6 +732,20 @@ view.addEventListener("change", event => {
 document.querySelector("#close-dialog").addEventListener("click", () => dialog.close());
 document.querySelector("#snapshot-date").textContent = "Snapshot · " + data.asOf;
 render();
+
+async function refreshExecution() {
+  try {
+    state.run = await window.QA_RESULTS.loadResults(casesById);
+    for (const result of state.run.results) caseState.set(result.caseId, result);
+  } catch {
+    state.resultsError = true;
+  }
+  render();
+  const detailId = document.querySelector("#detail-label").textContent;
+  if (dialog.open && casesById.has(detailId)) caseDetail(detailId);
+}
+
+if (!state.run) refreshExecution();
 
 </script>
 </body>
