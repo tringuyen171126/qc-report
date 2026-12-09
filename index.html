@@ -4,23 +4,26 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore requirements, design coverage, and manual QA results for Foundation, Event Setup, and Core Sales.">
-  <meta name="color-scheme" content="dark">
+  <meta name="color-scheme" content="light">
   <title>QA Coverage Console</title>
 <style>
 :root {
-  color-scheme: dark;
-  --bg: #10141c;
-  --side: #121820;
-  --panel: #161d28;
-  --panel-raised: #1b2431;
-  --line: #2b3748;
-  --muted: #a1afc0;
-  --text: #eff5fc;
-  --cyan: #72e1d0;
-  --cyan-low: #1e4849;
-  --amber: #ffd48c;
-  --red: #ffa4ab;
-  --blue: #a1bdfd;
+  color-scheme: light;
+  --bg: #eef1f4;
+  --side: #ffffff;
+  --panel: #ffffff;
+  --panel-raised: #f4f6f8;
+  --line: #dde2e7;
+  --muted: #5f6b78;
+  --text: #1f2933;
+  --cyan: #0f8579;
+  --cyan-low: #e0f3f0;
+  --amber: #9a6200;
+  --red: #b4323a;
+  --blue: #2f5fb3;
+  --fill-full: #1aa595;
+  --fill-partial: #e3b505;
+  --fill-uncovered: #d23f45;
   --radius: 12px;
   --sans: "Inter", "SF Pro Text", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
@@ -48,14 +51,14 @@ small, .small { font-size: .8125rem; }
 .brand > span:last-child { font-size: 1.19rem; }
 .brand small { display: block; margin-top: .3rem; color: var(--muted); font-weight: 500; letter-spacing: .015em; }
 .brand-accent { color: var(--cyan); margin: 0 .15rem; }
-.brand-mark { width: 33px; height: 33px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 6px; border: 1px solid #386363; border-radius: 8px; background: #1b383d; }
-.brand-mark i { background: var(--cyan); border-radius: 1px; }
+.brand-mark { width: 33px; height: 33px; display: grid; grid-template-columns: 1fr 1fr; gap: 3px; padding: 6px; border: 1px solid #163a3f; border-radius: 8px; background: #163a3f; }
+.brand-mark i { background: #6fdcc9; border-radius: 1px; }
 .brand-mark i:nth-child(2) { opacity: .37; }
 .brand-mark i:nth-child(3) { opacity: .68; }
 .nav, #scopes { display: grid; gap: .23rem; }
 .nav button, #scopes button { display: flex; align-items: center; gap: .65rem; width: 100%; background: transparent; color: var(--muted); text-align: left; border: 1px solid transparent; border-radius: 8px; padding: .52rem .64rem; font-size: .875rem; line-height: 1.4; }
 .nav button:hover, #scopes button:hover { background: var(--panel-raised); color: var(--text); }
-.nav button[aria-current="page"], #scopes button[aria-pressed="true"] { color: var(--cyan); background: #172b31; border-color: #24434a; }
+.nav button[aria-current="page"], #scopes button[aria-pressed="true"] { color: var(--cyan); background: #e3f4f1; border-color: #bfe3dc; font-weight: 600; }
 .nav-icon { width: 15px; height: 15px; position: relative; display: inline-block; flex: 0 0 15px; }
 .overview-icon { border: 1px solid currentColor; border-radius: 3px; background: linear-gradient(90deg, transparent 45%, currentColor 45% 53%, transparent 53%), linear-gradient(0deg, transparent 45%, currentColor 45% 53%, transparent 53%); }
 .trace-icon { border-left: 1px solid currentColor; background: repeating-linear-gradient(0deg, transparent 0 3px, currentColor 3px 4px, transparent 4px 5px); border-radius: 2px; }
@@ -68,7 +71,7 @@ small, .small { font-size: .8125rem; }
 .topbar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem clamp(1rem, 3.3vw, 3rem); min-height: 54px; border-bottom: 1px solid var(--line); font-size: .875rem; }
 .crumb { display: flex; align-items: center; gap: .6rem; color: var(--muted); }
 .crumb strong { font-weight: 620; color: var(--text); }
-.slash { color: #627689; font-family: var(--mono); }
+.slash { color: #9aa6b2; font-family: var(--mono); }
 .run-indicator { white-space: nowrap; color: var(--amber); font: .8125rem var(--mono); display: flex; align-items: center; gap: .45rem; }
 .run-indicator.loaded { color: var(--cyan); }
 .run-indicator[hidden] { display: none; }
@@ -79,10 +82,10 @@ small, .small { font-size: .8125rem; }
 .subtitle { color: var(--muted); margin-top: .82rem; max-width: 59ch; }
 .actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; }
 .actions:empty { display: none; }
-.btn { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #3b4c60; border-radius: 8px; background: var(--panel-raised); color: var(--text); min-height: 40px; padding: .4rem .76rem; font-size: .875rem; font-weight: 600; white-space: nowrap; }
-.btn:hover { background: #263546; }
-.btn.primary { color: #102423; background: var(--cyan); border-color: var(--cyan); }
-.btn.primary:hover { background: #a0f6e9; }
+.btn { display: inline-flex; align-items: center; justify-content: center; border: 1px solid #cfd6dd; border-radius: 8px; background: var(--panel); color: var(--text); min-height: 40px; padding: .4rem .76rem; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.btn:hover { background: #e9edf1; }
+.btn.primary { color: #fff; background: var(--cyan); border-color: var(--cyan); }
+.btn.primary:hover { background: #0b7369; }
 .btn.ghost { background: transparent; }
 .btn.ghost:hover { background: var(--panel-raised); }
 .metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .72rem; margin-bottom: .85rem; }
@@ -90,7 +93,7 @@ small, .small { font-size: .8125rem; }
 .metrics.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .metric, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); min-width: 0; }
 .metric { padding: .95rem 1rem 1.05rem; min-height: 119px; }
-.metric.main { border-color: #356260; background: linear-gradient(140deg, #182c33, #171f2a 75%); }
+.metric.main { border-color: #bfe3dc; background: linear-gradient(140deg, #e6f6f3, #ffffff 75%); }
 .metric-label { color: var(--muted); font-size: .875rem; font-weight: 600; }
 .metric strong { display: block; font: 650 clamp(1.75rem, 3vw, 2.6rem)/1.2 var(--mono); letter-spacing: -.065em; margin-block: .32rem; }
 .metric.main strong { color: var(--cyan); }
@@ -101,7 +104,7 @@ small, .small { font-size: .8125rem; }
 .panel-head { display: flex; justify-content: space-between; align-items: flex-start; gap: .8rem; margin-bottom: 1rem; }
 .panel-head p { color: var(--muted); font-size: .875rem; margin-top: .28rem; }
 .coverage-layout { display: grid; grid-template-columns: 155px minmax(0, 1fr); align-items: center; gap: 1rem; }
-.ring { width: 146px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 100%; background: conic-gradient(var(--cyan) 0 var(--full), var(--amber) var(--full) var(--mapped), var(--red) var(--mapped) 100%); border: 5px solid var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.ring { width: 146px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 100%; background: conic-gradient(var(--fill-full) 0 var(--full), var(--fill-partial) var(--full) var(--mapped), var(--fill-uncovered) var(--mapped) 100%); border: 5px solid var(--panel); box-shadow: 0 0 0 1px var(--line); }
 .ring.empty { background: var(--line); }
 .ring-center { display: grid; place-content: center; text-align: center; width: 110px; aspect-ratio: 1; background: var(--panel); border-radius: 100%; }
 .ring-center strong { font: 650 1.65rem/1.2 var(--mono); letter-spacing: -.06em; }
@@ -109,16 +112,16 @@ small, .small { font-size: .8125rem; }
 .legend, .stage-list { list-style: none; margin: 0; padding: 0; }
 .legend li { display: grid; grid-template-columns: 9px minmax(0, 1fr) auto; gap: .55rem; align-items: center; font-size: .875rem; padding: .48rem 0; }
 .legend li + li { border-top: 1px solid var(--line); }
-.key { width: 8px; height: 8px; border-radius: 2px; background: var(--cyan); }
-.key.partial { background: var(--amber); }
-.key.uncovered { background: var(--red); }
+.key { width: 8px; height: 8px; border-radius: 2px; background: var(--fill-full); }
+.key.partial { background: var(--fill-partial); }
+.key.uncovered { background: var(--fill-uncovered); }
 .stage-list li { display: grid; grid-template-columns: 1fr auto; gap: .8rem; align-items: center; padding: .6rem 0; font-size: .875rem; }
 .stage-list li + li { border-top: 1px solid var(--line); }
 .stage-list .stage-caption { display: block; color: var(--muted); font-size: .8125rem; }
-.stamp { font: .8125rem/1.4 var(--mono); padding: .28rem .46rem; border-radius: 5px; border: 1px solid #805a33; color: var(--amber); background: #332b22; white-space: nowrap; }
-.stamp.good { background: #183936; color: var(--cyan); border-color: #2a5551; }
-.stamp.bad { background: #38262d; color: var(--red); border-color: #70414e; }
-.stamp.neutral { background: #243146; border-color: #3d5070; color: var(--blue); }
+.stamp { font: .8125rem/1.4 var(--mono); padding: .28rem .46rem; border-radius: 5px; border: 1px solid #e9c98f; color: var(--amber); background: #fdf4e3; white-space: nowrap; }
+.stamp.good { background: #e3f4ee; color: #1f7a5a; border-color: #b5e0d6; }
+.stamp.bad { background: #fbe5e6; color: var(--red); border-color: #eeaeb1; }
+.stamp.neutral { background: #e8eef9; border-color: #c4d2ee; color: var(--blue); }
 .table-scroll { overflow: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: .875rem; }
 th { font-weight: 620; color: var(--muted); white-space: nowrap; }
@@ -126,8 +129,8 @@ th, td { padding: .65rem .5rem; border-bottom: 1px solid var(--line); }
 tbody tr:last-child td { border-bottom: 0; }
 td.num, th.num { text-align: right; white-space: nowrap; }
 .coverage-cell { display: grid; grid-template-columns: minmax(36px, 1fr) 3.75rem; gap: .45rem; align-items: center; min-width: 105px; }
-.bar-track { height: 5px; background: #303b4c; border-radius: 20px; overflow: hidden; }
-.bar-track span { display: block; height: 100%; background: var(--cyan); }
+.bar-track { height: 5px; background: #e3e7eb; border-radius: 20px; overflow: hidden; }
+.bar-track span { display: block; height: 100%; background: var(--fill-full); }
 .source { color: var(--muted); font-size: .8125rem; }
 .feature-btn { background: transparent; border: 0; color: var(--text); font-weight: 650; text-align: left; padding: 0; }
 .feature-btn:hover, .trace-link:hover { color: var(--cyan); text-decoration: underline; text-underline-offset: .2em; }
@@ -135,10 +138,10 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 .controls { display: flex; flex-wrap: wrap; gap: .8rem; margin-bottom: .9rem; }
 .control { display: grid; gap: .3rem; flex: 1 0 140px; max-width: 260px; color: var(--muted); font-size: .875rem; }
 .control.search { flex: 2 0 200px; max-width: 470px; }
-.control select, .control input { width: 100%; background: #101721; border: 1px solid #3b4b5f; color: var(--text); border-radius: 7px; min-height: 42px; padding: .5rem .7rem; }
-.control select { appearance: none; padding-right: 2rem; background: #101721 linear-gradient(45deg, transparent 50%, #b6c7d9 50%) right 15px center / 5px 5px no-repeat; }
+.control select, .control input { width: 100%; background: #fff; border: 1px solid #cfd6dd; color: var(--text); border-radius: 7px; min-height: 42px; padding: .5rem .7rem; }
+.control select { appearance: none; padding-right: 2rem; background: #fff linear-gradient(45deg, transparent 50%, #5f6b78 50%) right 15px center / 5px 5px no-repeat; }
 .trace-list { display: grid; gap: .55rem; margin-top: .9rem; }
-.trace-story { border: 1px solid var(--line); border-radius: 9px; background: #131b27; }
+.trace-story { border: 1px solid var(--line); border-radius: 9px; background: #fafbfc; }
 summary { cursor: pointer; }
 .trace-story summary { padding: .7rem .9rem; }
 .trace-story[open] summary { border-bottom: 1px solid var(--line); }
@@ -162,12 +165,12 @@ summary { cursor: pointer; }
 .metadata dt { color: var(--muted); }
 .metadata dd { margin: 0; overflow-wrap: anywhere; }
 .alert { margin: .8rem 0 0; color: var(--red); }
-code { font-family: var(--mono); color: #b8d8fc; }
-pre { margin: .8rem 0; overflow: auto; font-size: .8125rem; tab-size: 2; background: #101721; border: 1px solid var(--line); border-radius: 8px; padding: .8rem; }
+code { font-family: var(--mono); color: var(--blue); }
+pre { margin: .8rem 0; overflow: auto; font-size: .8125rem; tab-size: 2; background: #f4f6f8; border: 1px solid var(--line); border-radius: 8px; padding: .8rem; }
 .execution-results { grid-column: 1 / -1; }
 .sample-results { max-height: 24rem; }
-dialog { width: min(730px, calc(100vw - 2rem)); max-height: 85dvh; background: var(--panel); color: var(--text); border: 1px solid #42536a; border-radius: 12px; padding: 1.2rem; }
-dialog::backdrop { background: #050a14bf; }
+dialog { width: min(730px, calc(100vw - 2rem)); max-height: 85dvh; background: var(--panel); color: var(--text); border: 1px solid #cfd6dd; border-radius: 12px; padding: 1.2rem; box-shadow: 0 20px 50px #1f293333; }
+dialog::backdrop { background: #1f293366; }
 .dialog-head { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; margin-bottom: 1rem; }
 .import-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; margin: 1rem 0; }
 .import-fields .control { max-width: none; }
@@ -202,6 +205,9 @@ dialog::backdrop { background: #050a14bf; }
 }
 .report-note { margin-top: 1rem; color: var(--muted); font-size: .8125rem; }
 .catalog-note { margin-bottom: .85rem; color: var(--amber); font-size: .875rem; }
+.file-source { display: block; margin-top: .35rem; overflow-wrap: anywhere; }
+.file-source.bad { color: var(--red); }
+.file-link { color: var(--cyan); font-size: .8125rem; white-space: nowrap; text-decoration: underline; text-underline-offset: .2em; }
 .scope-code { width: auto; min-width: 1.65em; max-width: 45%; overflow-wrap: anywhere; }
 </style>
 </head>
@@ -321,27 +327,47 @@ window.QA_RESULTS = (() => {
 
     const results = [];
     const seen = new Set();
-    for (const line of lines) {
+    for (const [index, line] of lines.entries()) {
+      const row = index + 2;
       const [caseId, value] = columns(line);
-      if (!knownCases.has(caseId) || seen.has(caseId)) {
-        throw new Error("Unknown or duplicate case ID.");
-      }
+      if (!knownCases.has(caseId)) throw new Error(`row ${row}: ${caseId} is not a test case of this Epic.`);
+      if (seen.has(caseId)) throw new Error(`row ${row}: ${caseId} is listed twice.`);
       seen.add(caseId);
       if (!value) continue;
       const status = statuses.get(value.toLowerCase());
-      if (!status) throw new Error("Unknown QA status.");
+      if (!status) throw new Error(`row ${row}: status must be Pass, Fail, Blocked, or blank.`);
       results.push({ caseId, status });
     }
     return { source: "reported", results };
   }
 
-  async function loadResults(knownCases) {
-    const response = await fetch("./results.csv", { cache: "no-store" });
-    if (!response.ok) throw new Error("Could not load QA results.");
-    return parseResultsCsv(await response.text(), knownCases);
+  // Each Epic keeps its results in test-results/<epicId>-<Epic-name>.csv, e.g. test-results/F-Foundation.csv.
+  function fileFor(scope) {
+    const slug = `${scope.id}-${scope.name}`.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "");
+    return `test-results/${slug}.csv`;
   }
 
-  return { parseResultsCsv, loadResults };
+  async function loadEpic(scope, knownCases) {
+    const path = fileFor(scope);
+    try {
+      const response = await fetch("./" + path, { cache: "no-store" });
+      if (!response.ok) throw new Error(response.status === 404 ? "file not found." : "could not be loaded.");
+      const run = parseResultsCsv(await response.text(), knownCases);
+      return { epic: scope.id, path, results: run.results, error: "" };
+    } catch (error) {
+      return { epic: scope.id, path, results: [], error: error.message };
+    }
+  }
+
+  // Loads every Epic file in parallel; one broken file does not hide the others.
+  function loadResultFiles(scopes, casesById) {
+    return Promise.all(scopes.map(scope => {
+      const known = new Set([...casesById].filter(([, entry]) => entry.feature.epic === scope.id).map(([id]) => id));
+      return loadEpic(scope, known);
+    }));
+  }
+
+  return { parseResultsCsv, fileFor, loadResultFiles };
 })();
 
 window.QA_EPICS = (() => {
@@ -519,7 +545,7 @@ const live = document.querySelector("#live");
 const state = {
   view: "overview", epic: "all", feature: "all", query: "", coverage: "all",
   run: location.protocol === "file:" ? window.QA_REPORTED_RUN : null,
-  resultsError: false, catalogNotice: "", modes: new Map(),
+  resultsError: false, catalogNotice: "", resultFiles: [], modes: new Map(),
 };
 const featuresById = new Map();
 const requirementsById = new Map();
@@ -634,11 +660,38 @@ function dataStatus() {
   return state.resultsError ? "QA results unavailable" : "Loading QA results";
 }
 
+// Link to the results file on GitHub when served from GitHub Pages, otherwise to the file itself.
+function sourceUrl(path) {
+  const owner = location.hostname.match(/^([^.]+)\.github\.io$/)?.[1];
+  const repo = location.pathname.split("/").filter(Boolean)[0];
+  return owner && repo ? `https://github.com/${owner}/${repo}/blob/main/${path}` : "./" + path;
+}
+function fileLink(file) {
+  return `<a class="file-link mono" href="${escapeHtml(sourceUrl(file.path))}" target="_blank" rel="noopener">${escapeHtml(file.path.replace(/^test-results\//, ""))}</a>`;
+}
+function resultSources() {
+  if (!state.resultFiles.length) return "";
+  const files = currentEpic() ? state.resultFiles.filter(file => file.epic === state.epic) : state.resultFiles;
+  if (!files.length) return "";
+  const broken = files.filter(file => file.error);
+  if (currentEpic()) {
+    const [file] = files;
+    return file.error
+      ? `<span class="file-source bad">Could not read ${fileLink(file)}: ${escapeHtml(file.error)}</span>`
+      : `<span class="file-source">Source ${fileLink(file)}</span>`;
+  }
+  const list = files.map(file => fileLink(file) + (file.error ? " ✕" : "")).join(" · ");
+  return `<span class="file-source${broken.length ? " bad" : ""}">${broken.length ? `${broken.length} of ${files.length} files could not be read · ` : ""}${list}</span>`;
+}
+
 function executionMetric(s) {
-  if (!state.run) return metric("Execution", "—", dataStatus(), true);
-  const executed = s.passed + s.failed;
+  const epicFile = currentEpic() && state.resultFiles.find(file => file.epic === state.epic);
+  if (!state.run || epicFile?.error) {
+    return metric("Execution", "—", epicFile?.error ? resultSources() : dataStatus() + resultSources(), true);
+  }
+  const executed = s.passed + s.failed + s.blocked;
   return metric("Execution", s.cases ? pct(100 * executed / s.cases) : "—",
-    `${num(executed)} of ${num(s.cases)} cases · QA reported`, true);
+    `${num(executed)} of ${num(s.cases)} cases · QA reported${resultSources()}`, true);
 }
 
 function coverageChart(s) {
@@ -917,7 +970,7 @@ async function loadEpicUploads() {
 
 async function refreshReport() {
   const [execution, uploads] = await Promise.allSettled([
-    window.QA_RESULTS.loadResults(casesById),
+    window.QA_RESULTS.loadResultFiles([...data.scopes], casesById),
     loadEpicUploads(),
   ]);
 
@@ -935,10 +988,10 @@ async function refreshReport() {
     state.catalogNotice = "Uploaded Epics are temporarily unavailable.";
   }
 
-  const results = execution.status === "fulfilled"
-    ? [...execution.value.results, ...uploadedResults]
-    : uploadedResults;
-  if (execution.status === "fulfilled") {
+  const files = execution.status === "fulfilled" ? execution.value : [];
+  state.resultFiles = files;
+  const results = [...files.flatMap(file => file.results), ...uploadedResults];
+  if (files.some(file => !file.error)) {
     state.run = { source: "reported", results };
   } else {
     state.resultsError = true;
