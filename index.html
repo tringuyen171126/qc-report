@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="QA execution and requirements coverage summary.">
+  <title>QA Coverage Report</title>
+  <style>
+    :root { color-scheme: dark; --bg:#10141c; --panel:#181f2b; --line:#303c4d; --text:#f1f5fc; --muted:#aebbd0; --green:#80e7d4; --blue:#aeaafa; --amber:#ffd288; --red:#ffa8af; --mono:ui-monospace,SFMono-Regular,Consolas,monospace }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font:1rem/1.55 system-ui,sans-serif}
+    main{max-width:1040px;margin:auto;padding:clamp(1rem,5vw,4rem)}
+    h1,h2,p,dl,dd{margin:0}
+    .top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.6rem;border-bottom:1px solid var(--line);padding-bottom:1rem;margin-bottom:clamp(1.4rem,4vw,3rem)}
+    .brand{font:650 .875rem var(--mono);color:var(--green)}
+    .snapshot,.muted{color:var(--muted)}
+    h1{font-size:clamp(2.3rem,7vw,4.5rem);line-height:1.02;letter-spacing:-.062em}
+    .lead{margin:.8rem 0 1.5rem;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+    .card{padding:clamp(1rem,3vw,1.6rem);border:1px solid var(--line);border-radius:13px;background:var(--panel)}
+    .execution{border-color:#375c5a;background:linear-gradient(140deg,#192d33,#181f2b 75%)}
+    .metric{display:block;font:700 clamp(2.2rem,5vw,3.45rem)/1.14 var(--mono);letter-spacing:-.06em;margin:.4rem 0}
+    .execution .metric{color:var(--green)}
+    .design .metric{color:var(--blue)}
+    .track{background:#303c4f;display:flex;height:7px;margin:1rem 0;border-radius:99px;overflow:hidden}
+    .track span{display:block;height:100%}
+    .execution .complete{background:var(--green);width:36.25%}
+    .design .complete{background:var(--blue);width:85.2713%}
+    .design .partial{background:var(--amber);width:11.8863%}
+    .design .open{background:var(--red);flex:1}
+    dl{margin-top:.4rem}
+    dl div{display:flex;gap:1rem;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid var(--line)}
+    dl div:last-child{border:0} dt{color:var(--muted)} dd{font-family:var(--mono)}
+    .scope{margin-top:1rem}
+    .scope dl{display:flex;flex-wrap:wrap;gap:1.4rem 2.5rem;margin-top:.8rem}
+    .scope dl div{display:grid;gap:.2rem;border:0;padding:0}
+    .scope dd{font-size:1.5rem;font-weight:650}
+    footer{border-top:1px solid var(--line);margin-top:1.5rem;padding-top:.85rem;color:var(--muted);font-size:.875rem}
+    @media(max-width:620px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="top"><span class="brand">QA / REPORT</span><span class="snapshot">Report snapshot · 9 Dec 2026</span></div>
+    <h1>QA Coverage Report</h1>
+    <p class="lead">Execution progress and requirements coverage across the release scope.</p>
+    <div class="grid">
+      <section class="card execution" aria-labelledby="execution-title">
+        <h2 id="execution-title">Execution</h2>
+        <strong class="metric">36.3%</strong>
+        <p>174 of 480 test cases · QA reported</p>
+        <div class="track" role="img" aria-label="174 cases reported as executed out of 480"><span class="complete"></span></div>
+        <dl><div><dt>Reported as passed</dt><dd>174</dd></div><div><dt>Without reported results</dt><dd>306</dd></div></dl>
+      </section>
+      <section class="card design" aria-labelledby="design-title">
+        <h2 id="design-title">Test design coverage</h2>
+        <strong class="metric">85.3%</strong>
+        <p>330 of 387 requirement groups fully mapped</p>
+        <div class="track" role="img" aria-label="330 fully mapped, 46 partially mapped, 11 uncovered"><span class="complete"></span><span class="partial"></span><span class="open"></span></div>
+        <dl><div><dt>Partially mapped</dt><dd>46</dd></div><div><dt>Uncovered</dt><dd>11</dd></div></dl>
+      </section>
+    </div>
+    <section class="card scope" aria-labelledby="scope-title">
+      <h2 id="scope-title">Test scope</h2>
+      <dl><div><dt>Epics</dt><dd>3</dd></div><div><dt>Features</dt><dd>6</dd></div><div><dt>Stories</dt><dd>38</dd></div><div><dt>Scenarios</dt><dd>237</dd></div><div><dt>Test cases</dt><dd>480</dd></div></dl>
+    </section>
+    <footer>Execution is based on QA-reported results. Build, environment, and run date were not provided.</footer>
+  </main>
+</body>
+</html>
