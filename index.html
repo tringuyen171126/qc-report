@@ -201,6 +201,8 @@ dialog::backdrop { background: #050a14bf; }
   .import-fields { grid-template-columns: minmax(0, 1fr); }
 }
 .report-note { margin-top: 1rem; color: var(--muted); font-size: .8125rem; }
+.catalog-note { margin-bottom: .85rem; color: var(--amber); font-size: .875rem; }
+.scope-code { width: auto; min-width: 1.65em; max-width: 45%; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -234,6 +236,7 @@ dialog::backdrop { background: #050a14bf; }
           </div>
           <div class="actions" id="head-actions"></div>
         </section>
+        <p class="catalog-note" id="catalog-status" role="status" hidden></p>
         <div id="view"></div>
         <p class="sr-only" id="live" role="status" aria-live="polite"></p>
       </div>
@@ -341,6 +344,170 @@ window.QA_RESULTS = (() => {
   return { parseResultsCsv, loadResults };
 })();
 
+window.QA_EPICS = (() => {
+  "use strict";
+
+  const validId = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+  const statuses = new Map([
+    ["pass", "passed"],
+    ["passed", "passed"],
+    ["fail", "failed"],
+    ["failed", "failed"],
+    ["blocked", "blocked"],
+  ]);
+
+  function readText(row, column) {
+    const value = column === "epicId" ? row.epicId ?? row["\uFEFFepicId"] : row[column];
+    if (value == null) return "";
+    if (typeof value !== "string") throw new Error(column + " must be text.");
+    return value.trim();
+  }
+
+  function requiredText(row, column) {
+    const value = readText(row, column);
+    if (!value) throw new Error(column + " is required.");
+    return value;
+  }
+
+  function readId(row, column) {
+    const value = requiredText(row, column);
+    if (!validId.test(value)) throw new Error(column + " contains invalid characters.");
+    if (value === "all" && (column === "epicId" || column === "featureId")) {
+      throw new Error(column + ' "all" is reserved.');
+    }
+    return value;
+  }
+
+  function readLines(row, column) {
+    return readText(row, column).split(/\r\n|\n|\r/).map(line => line.trim()).filter(Boolean);
+  }
+
+  function addCatalogIds(ids, catalog) {
+    for (const scope of catalog?.scopes ?? []) ids.scopes.add(scope.id);
+    for (const feature of catalog?.features ?? []) {
+      ids.features.add(feature.id);
+      for (const story of feature.stories) {
+        ids.stories.add(story.id);
+        for (const scenario of story.scenarios) {
+          ids.scenarios.add(scenario.id);
+          for (const test of scenario.tests) ids.cases.add(test.id);
+        }
+      }
+    }
+  }
+
+  function findOrAddGroup(index, usedIds, parentId, siblings, group, column) {
+    const { id } = group;
+    if (usedIds.has(id)) throw new Error(column + ' "' + id + '" is already in the catalog.');
+    const name = group.name ?? group.title;
+    const existing = index.get(id);
+    if (existing) {
+      if (existing.parentId !== parentId || existing.name !== name) {
+        throw new Error(column + ' "' + id + '" has an inconsistent parent or name.');
+      }
+      return existing.group;
+    }
+    index.set(id, { parentId, name, group });
+    siblings.push(group);
+    return group;
+  }
+
+  function readEpic(rows, ids) {
+    const features = [];
+    const results = [];
+    const featuresById = new Map();
+    const storiesById = new Map();
+    const scenariosById = new Map();
+    const caseIds = new Set();
+    let scope;
+
+    for (const [index, row] of rows.entries()) {
+      try {
+        if (!row || typeof row !== "object" || Array.isArray(row)) {
+          throw new Error("Expected a CSV row.");
+        }
+        const epicId = readId(row, "epicId");
+        const epicName = requiredText(row, "epic");
+        if (!scope) {
+          if (ids.scopes.has(epicId)) throw new Error('epicId "' + epicId + '" is already in the catalog.');
+          scope = { id: epicId, name: epicName };
+        } else if (scope.id !== epicId || scope.name !== epicName) {
+          throw new Error("Each file must contain one Epic with a consistent ID and name.");
+        }
+
+        const feature = findOrAddGroup(featuresById, ids.features, epicId, features, {
+          id: readId(row, "featureId"),
+          epic: epicId,
+          name: requiredText(row, "feature"),
+          stories: [],
+        }, "featureId");
+        const story = findOrAddGroup(storiesById, ids.stories, feature.id, feature.stories, {
+          id: readId(row, "storyId"),
+          name: requiredText(row, "story"),
+          requirements: [],
+          scenarios: [],
+        }, "storyId");
+        const scenario = findOrAddGroup(scenariosById, ids.scenarios, story.id, story.scenarios, {
+          id: readId(row, "scenarioId"),
+          title: requiredText(row, "scenario"),
+          tests: [],
+        }, "scenarioId");
+
+        const caseId = readId(row, "caseId");
+        if (ids.cases.has(caseId)) throw new Error('caseId "' + caseId + '" is already in the catalog.');
+        if (caseIds.has(caseId)) throw new Error('Duplicate caseId "' + caseId + '".');
+        const value = readText(row, "status").toLowerCase();
+        const status = statuses.get(value);
+        if (value && !status) throw new Error("status must be Pass, Fail, Blocked, or blank.");
+
+        caseIds.add(caseId);
+        scenario.tests.push({
+          id: caseId,
+          title: requiredText(row, "testCase"),
+          preconditions: readText(row, "preconditions"),
+          steps: readLines(row, "steps"),
+          expected: readLines(row, "expected"),
+          requirements: [],
+        });
+        if (status) results.push({ caseId, status });
+      } catch (error) {
+        throw new Error("row " + (index + 2) + ": " + error.message);
+      }
+    }
+    return { scopes: [scope], features, results };
+  }
+
+  function importCatalog(files, baseCatalog) {
+    const catalog = { scopes: [], features: [], results: [], errors: [] };
+    const ids = {
+      scopes: new Set(),
+      features: new Set(),
+      stories: new Set(),
+      scenarios: new Set(),
+      cases: new Set(),
+    };
+    addCatalogIds(ids, baseCatalog);
+
+    for (const [name, rows] of Object.entries(files ?? {})) {
+      try {
+        if (!Array.isArray(rows)) throw new Error("Expected a list of CSV rows.");
+        if (!rows.length) continue;
+        const epic = readEpic(rows, ids);
+        addCatalogIds(ids, epic);
+        catalog.scopes.push(...epic.scopes);
+        catalog.features.push(...epic.features);
+        catalog.results.push(...epic.results);
+      } catch (error) {
+        const filename = name.endsWith(".csv") ? name : name + ".csv";
+        catalog.errors.push(filename + ": " + error.message);
+      }
+    }
+    return catalog;
+  }
+
+  return { importCatalog };
+})();
+
 "use strict";
 
 const data = window.QA_DATA;
@@ -352,21 +519,23 @@ const live = document.querySelector("#live");
 const state = {
   view: "overview", epic: "all", feature: "all", query: "", coverage: "all",
   run: location.protocol === "file:" ? window.QA_REPORTED_RUN : null,
-  resultsError: false, modes: new Map(),
+  resultsError: false, catalogNotice: "", modes: new Map(),
 };
-const featuresById = new Map(data.features.map(feature => [feature.id, feature]));
-const storiesById = new Map();
+const featuresById = new Map();
 const requirementsById = new Map();
 const casesById = new Map();
-for (const feature of data.features) {
-  for (const story of feature.stories) {
-    storiesById.set(story.id, { feature, story });
-    for (const requirement of story.requirements) requirementsById.set(requirement.id, { feature, story, requirement });
-    for (const scenario of story.scenarios) {
-      for (const test of scenario.tests) casesById.set(test.id, { feature, story, scenario, test });
+function indexFeatures(features) {
+  for (const feature of features) {
+    featuresById.set(feature.id, feature);
+    for (const story of feature.stories) {
+      for (const requirement of story.requirements) requirementsById.set(requirement.id, { requirement });
+      for (const scenario of story.scenarios) {
+        for (const test of scenario.tests) casesById.set(test.id, { feature, story, scenario, test });
+      }
     }
   }
 }
+indexFeatures(data.features);
 
 const layout = {
   overview: ["Overview", "QA Coverage Console", "Requirement coverage and execution evidence across the release."],
@@ -428,6 +597,9 @@ function render() {
     else el.removeAttribute("aria-current");
   });
   const indicator = document.querySelector("#run-indicator");
+  const catalogStatus = document.querySelector("#catalog-status");
+  catalogStatus.textContent = state.catalogNotice;
+  catalogStatus.hidden = !state.catalogNotice;
   const resultLabel = state.run
     ? (location.protocol === "file:" ? "QA-reported snapshot" : "QA-reported results")
     : dataStatus();
@@ -470,6 +642,9 @@ function executionMetric(s) {
 }
 
 function coverageChart(s) {
+  if (!s.requirements) return `<section class="panel" aria-labelledby="distribution-title">
+    <header class="panel-head"><div><h2 id="distribution-title">Requirements coverage</h2><p>No requirement mapping for this scope</p></div></header>
+  </section>`;
   const full = s.coverage, mapped = s.requirements ? (s.full + s.partial) / s.requirements * 100 : 0;
   return `<section class="panel" aria-labelledby="distribution-title">
     <header class="panel-head"><div><h2 id="distribution-title">Requirements coverage</h2><p>Design mapping across ${num(s.requirements)} requirement groups</p></div></header>
@@ -486,11 +661,11 @@ function coverageChart(s) {
   </section>`;
 }
 
-function pipeline(s) {
+function pipeline(assessedStories) {
   return `<section class="panel" aria-labelledby="pipeline-title">
     <header class="panel-head"><div><h2 id="pipeline-title">Design evidence</h2><p>Design snapshot for the selected scope</p></div></header>
     <ul class="stage-list">
-      <li><div>Test design<span class="stage-caption">${num(s.stories)} stories assessed</span></div>${stamp("Snapshot ready", "good")}</li>
+      <li><div>Test design<span class="stage-caption">${num(assessedStories)} stories assessed</span></div>${assessedStories ? stamp("Snapshot ready", "good") : stamp("Not assessed", "neutral")}</li>
     </ul>
   </section>`;
 }
@@ -501,8 +676,8 @@ function featureTable(features) {
     return `<tr><td><span class="item-code">${escapeHtml(feature.id)}</span>
       ${button(feature.name, "feature", { id: feature.id, className: "feature-btn" })}</td>
       <td class="num mono">${num(s.stories)}</td><td class="num mono">${num(s.scenarios)}</td><td class="num mono">${num(s.cases)}</td>
-      <td><div class="coverage-cell"><div class="bar-track" aria-hidden="true"><span style="width:${s.coverage}%"></span></div><span class="mono">${pct(s.coverage)}</span></div></td>
-      <td class="num mono">${num(s.open)}</td></tr>`;
+      <td>${s.requirements ? `<div class="coverage-cell"><div class="bar-track" aria-hidden="true"><span style="width:${s.coverage}%"></span></div><span class="mono">${pct(s.coverage)}</span></div>` : "Not assessed"}</td>
+      <td class="num mono">${s.requirements ? num(s.open) : "—"}</td></tr>`;
   }).join("");
   return `<section class="panel" aria-labelledby="features-title">
     <header class="panel-head"><div><h2 id="features-title">Feature coverage</h2><p>Select a feature to open its traceability view.</p></div></header>
@@ -518,7 +693,7 @@ function renderOverview() {
     ${metric("Test scenarios", num(s.scenarios), `${num(s.stories)} stories across ${num(features.length)} features`)}
     ${metric("Test cases", num(s.cases), state.run ? `${num(s.unverified)} without reported results` : dataStatus())}
     </div>
-    <div class="overview-grid">${coverageChart(s)}${pipeline(s)}</div>${featureTable(features)}<p class="report-note">Build, environment, and run date were not provided.</p>`;
+    <div class="overview-grid">${coverageChart(s)}${pipeline(features.flatMap(feature => feature.stories).filter(story => story.requirements.length).length)}</div>${featureTable(features)}<p class="report-note">Build, environment, and run date were not provided.</p>`;
 }
 
 function options(values, current) {
@@ -561,7 +736,8 @@ function matchingStories() {
     }
     for (const scenario of story.scenarios) {
       for (const test of scenario.tests) {
-        if (!hasText(query, test.id, test.title, scenario.id, scenario.title)) continue;
+        if (!storyMatch && !hasText(query, test.id, test.title, scenario.id, scenario.title)) continue;
+        if (state.coverage === "all") matchingTests.add(test.id);
         for (const id of test.requirements) {
           const req = requirementsById.get(id)?.requirement;
           if (!req) continue;
@@ -589,7 +765,7 @@ function renderTraceResults() {
   ].join(" · ");
   document.querySelector("#trace-list").innerHTML = matches.length ? matches.map((entry, index) => {
     const { story, requirements, scenarios } = entry;
-    const mode = state.modes.get(story.id) || "requirements";
+    const mode = state.modes.get(story.id) || (story.requirements.length ? "requirements" : "scenarios");
     return `<details class="trace-story" data-story="${escapeHtml(story.id)}"${index === 0 || (filtered && matches.length <= 3) ? " open" : ""}>
       <summary><span class="trace-summary"><span class="item-code">${escapeHtml(story.id)}</span><strong>${escapeHtml(story.name)}</strong><span class="source">${quantity(requirements.length, "requirement")} · ${quantity(scenarios.length, "scenario")}</span></span></summary>
       <div class="trace-body">${storyDetails(entry, mode)}</div>
@@ -642,9 +818,10 @@ function caseDetail(id) {
   openDetail(test.id, test.title,
     `<p class="muted">${escapeHtml(feature.name)} / ${escapeHtml(story.name)} / ${escapeHtml(scenario.title)}</p>
     <p>${status ? stamp(outcomeLabels[status], colors[status]) : stamp(state.run ? "No reported result" : dataStatus(), "neutral")}</p>
-    <h3>Preconditions</h3><p>${escapeHtml(test.preconditions)}</p>
-    <h3>Steps</h3>${list(test.steps, "ol")}<h3>Expected results</h3>${list(test.expected, "ul")}
-    <h3>Requirements</h3><div class="actions">${test.requirements.map(req => button(req, "requirement", { id: req, className: "btn ghost" })).join("")}</div>`);
+    ${test.preconditions ? `<h3>Preconditions</h3><p>${escapeHtml(test.preconditions)}</p>` : ""}
+    ${test.steps.length ? `<h3>Steps</h3>${list(test.steps, "ol")}` : ""}
+    ${test.expected.length ? `<h3>Expected results</h3>${list(test.expected, "ul")}` : ""}
+    ${test.requirements.length ? `<h3>Requirements</h3><div class="actions">${test.requirements.map(req => button(req, "requirement", { id: req, className: "btn ghost" })).join("")}</div>` : ""}`);
 }
 
 function download(filename, contents, mimeType) {
@@ -661,7 +838,7 @@ function csvExport() {
   const rows = [["Epic", "Feature", "Stories", "Scenarios", "Cases", "Requirements", "Full", "Partial", "Uncovered", "Design coverage", "Open items", "Passed", "Failed", "Blocked", "Unverified"]];
   for (const f of scopedFeatures()) {
     const s = summarize([f], state.run);
-    rows.push([f.epic, f.id + " " + f.name, s.stories, s.scenarios, s.cases, s.requirements, s.full, s.partial, s.uncovered, pct(s.coverage), s.open, ...(state.run ? [s.passed, s.failed, s.blocked, s.unverified] : ["", "", "", ""])]);
+    rows.push([f.epic, f.id + " " + f.name, s.stories, s.scenarios, s.cases, s.requirements, s.full, s.partial, s.uncovered, s.requirements ? pct(s.coverage) : "", s.requirements ? s.open : "", ...(state.run ? [s.passed, s.failed, s.blocked, s.unverified] : ["", "", "", ""])]);
   }
   download("qa-feature-coverage.csv", rows.map(row => row.map(cell => '"' + String(cell).replaceAll('"', '""') + '"').join(",")).join("\r\n"), "text/csv;charset=utf-8");
   announce("Coverage CSV downloaded.");
@@ -732,20 +909,47 @@ view.addEventListener("change", event => {
 document.querySelector("#close-dialog").addEventListener("click", () => dialog.close());
 document.querySelector("#snapshot-date").textContent = "Snapshot · " + data.asOf;
 render();
+async function loadEpicUploads() {
+  const response = await fetch("./qa-epics.json", { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load uploaded epics.");
+  return window.QA_EPICS.importCatalog(await response.json(), data);
+}
 
-async function refreshExecution() {
-  try {
-    state.run = await window.QA_RESULTS.loadResults(casesById);
-    for (const result of state.run.results) caseState.set(result.caseId, result);
-  } catch {
+async function refreshReport() {
+  const [execution, uploads] = await Promise.allSettled([
+    window.QA_RESULTS.loadResults(casesById),
+    loadEpicUploads(),
+  ]);
+
+  let uploadedResults = [];
+  if (uploads.status === "fulfilled") {
+    const { scopes, features, results, errors } = uploads.value;
+    data.scopes.push(...scopes);
+    data.features.push(...features);
+    indexFeatures(features);
+    uploadedResults = results;
+    if (errors.length) {
+      state.catalogNotice = `${quantity(errors.length, "Epic file")} skipped. ${errors.slice(0, 3).join(" ")}`;
+    }
+  } else {
+    state.catalogNotice = "Uploaded Epics are temporarily unavailable.";
+  }
+
+  const results = execution.status === "fulfilled"
+    ? [...execution.value.results, ...uploadedResults]
+    : uploadedResults;
+  if (execution.status === "fulfilled") {
+    state.run = { source: "reported", results };
+  } else {
     state.resultsError = true;
   }
+  for (const result of results) caseState.set(result.caseId, result);
   render();
   const detailId = document.querySelector("#detail-label").textContent;
   if (dialog.open && casesById.has(detailId)) caseDetail(detailId);
 }
 
-if (!state.run) refreshExecution();
+if (!state.run) refreshReport();
 
 </script>
 </body>
